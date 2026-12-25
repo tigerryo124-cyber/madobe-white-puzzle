@@ -128,6 +128,9 @@
         vcHoveredBtn: null,
         notebookHovered: false,
         loupeEnabled: true,
+        touchLoupeActive: false,
+        touchLoupeX: 0,
+        touchLoupeY: 0,
 
         snapFx: [],
         maxClusterSize: 0
@@ -1310,22 +1313,32 @@
       }
 
       function drawMagnifyingLoupe(L) {
-        if (!state.loupeEnabled || !state.vcVisible || isAnyModalOpen()) return;
-        if (state.vcHoveredBtn || state.notebookHovered) return;
-        if (!isOverBoardCanvas(state.vcX, state.vcY)) return;
+        if (!state.loupeEnabled || isAnyModalOpen()) return;
+        const isTouchMode = state.touchLoupeActive;
+        if (!isTouchMode && !state.vcVisible) return;
+        if (!isTouchMode && (state.vcHoveredBtn || state.notebookHovered)) return;
+
+        const targetScreenX = isTouchMode ? state.touchLoupeX : state.vcX;
+        const targetScreenY = isTouchMode ? state.touchLoupeY : state.vcY;
+        if (!isOverBoardCanvas(targetScreenX, targetScreenY)) return;
 
         // Auto-hide loupe if main board is already zoomed in deeply enough
         if (PW * state.zoom >= 56) return;
 
         const rect = canvas.getBoundingClientRect();
-        const cx = state.vcX - rect.left;
-        const cy = state.vcY - rect.top;
-        const [wx, wy] = screenToWorld(cx, cy);
+        const px = targetScreenX - rect.left;
+        const py = targetScreenY - rect.top;
+        const [wx, wy] = screenToWorld(px, py);
 
-        // Activate when ✋ is inside (or right along the border of) the square puzzle board
+        // Activate when cursor/finger is inside (or right along the border of) the square puzzle board
         if (Math.abs(wx) > BOARD_W / 2 + 26 || Math.abs(wy) > BOARD_H / 2 + 26) return;
 
-        const LOUPE_R = 96;
+        const LOUPE_R = isTouchMode ? 88 : 96;
+        // On touch, float lens above finger so the finger never hides the magnified view
+        const cx = Math.max(LOUPE_R + 10, Math.min(rect.width - LOUPE_R - 10, px));
+        const cy = isTouchMode
+          ? (py - LOUPE_R - 36 >= 12 ? py - LOUPE_R - 36 : Math.min(rect.height - LOUPE_R - 10, py + LOUPE_R + 36))
+          : py;
         const loupeZoom = Math.max(state.zoom * 2.4, 68 / PW);
         const halfWorld = LOUPE_R / loupeZoom + PW * 1.6;
 
@@ -1651,8 +1664,14 @@
         ensureAudio();
         canvas.setPointerCapture(e.pointerId);
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (e.pointerType === "touch") {
+          state.touchLoupeActive = activePointers.size === 1;
+          state.touchLoupeX = e.clientX;
+          state.touchLoupeY = e.clientY;
+        }
 
         if (activePointers.size === 2) {
+          state.touchLoupeActive = false;
           isPanning = false;
           state.dragGroupId = null;
           const pts = Array.from(activePointers.values());
@@ -1689,6 +1708,11 @@
         if (activePointers.has(e.pointerId)) {
           activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         }
+        if (e.pointerType === "touch" && activePointers.size === 1) {
+          state.touchLoupeActive = true;
+          state.touchLoupeX = e.clientX;
+          state.touchLoupeY = e.clientY;
+        }
         if (activePointers.size === 2) {
           const pts = Array.from(activePointers.values());
           const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
@@ -1719,6 +1743,7 @@
         }
         if (activePointers.size === 0) {
           isPanning = false;
+          state.touchLoupeActive = false;
           canvas.classList.remove("grabbing");
         }
       }
