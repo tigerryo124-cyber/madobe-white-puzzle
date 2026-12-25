@@ -1676,6 +1676,8 @@
           state.dragGroupId = null;
           const pts = Array.from(activePointers.values());
           lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          state.lastPinchMidX = (pts[0].x + pts[1].x) * 0.5;
+          state.lastPinchMidY = (pts[0].y + pts[1].y) * 0.5;
           return;
         }
 
@@ -1697,10 +1699,19 @@
         } else if (hitTestNotebookAtWorld(wx, wy)) {
           openManualModal();
         } else {
-          isPanning = true;
-          panLastX = e.clientX;
-          panLastY = e.clientY;
-          canvas.classList.add("grabbing");
+          // On touch with Magnifying Loupe active over the board, lock board pan so 1 finger glides the loupe!
+          const loupeScanLock =
+            e.pointerType === "touch" &&
+            state.loupeEnabled &&
+            PW * state.zoom < 56 &&
+            Math.abs(wx) <= BOARD_W / 2 + 26 &&
+            Math.abs(wy) <= BOARD_H / 2 + 26;
+          if (!loupeScanLock) {
+            isPanning = true;
+            panLastX = e.clientX;
+            panLastY = e.clientY;
+            canvas.classList.add("grabbing");
+          }
         }
       });
 
@@ -1716,10 +1727,19 @@
         if (activePointers.size === 2) {
           const pts = Array.from(activePointers.values());
           const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          const midX = (pts[0].x + pts[1].x) * 0.5;
+          const midY = (pts[0].y + pts[1].y) * 0.5;
           if (lastPinchDist > 0) {
             state.targetZoom = Math.max(getMinZoom(), Math.min(currentDiff.maxZoom, state.targetZoom * (dist / lastPinchDist)));
           }
+          if (typeof state.lastPinchMidX === "number") {
+            state.camX -= (midX - state.lastPinchMidX) / state.zoom;
+            state.camY -= (midY - state.lastPinchMidY) / state.zoom;
+            clampCamera();
+          }
           lastPinchDist = dist;
+          state.lastPinchMidX = midX;
+          state.lastPinchMidY = midY;
           return;
         }
         if (state.dragGroupId !== null && state.boxDragPointerId === null) {
