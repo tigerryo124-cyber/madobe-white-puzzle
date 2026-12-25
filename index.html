@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>窓辺のホワイトパズル — 本番版（初級2,500 / 中級10,000 / 上級40,000）</title>
+    <meta name="description" content="窓辺の学習机で楽しむ真っ白なジグソーパズル。初級2,500・中級10,000・上級40,000ピース、24時間の光と12時間ごとの昼夜BGM付き。PC・スマホ・ゲームパッド対応。" />
+  <meta property="og:title" content="窓辺のホワイトパズル | Team RYO" />
+  <meta property="og:description" content="初級2,500〜上級40,000ピースの純白ジグソーパズル。窓から差し込む24時間の光と昼夜ループBGMで、自分のペースでのんびり遊べます。" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233b2d22'/%3E%3Cpath d='M18 22h8a5 5 0 0 1 10 0h10v10a5 5 0 0 1 0 10v10H18V42a5 5 0 0 0 0-10V22z' fill='%23ffffff' stroke='%23d6c7b4' stroke-width='2'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="stage-wrap">
+      <canvas id="board-canvas"></canvas>
+
+      <!-- Compact Mobile Quick Bar (auto-shown on phones; opens full dock drawer on tap) -->
+      <div id="mobile-quick-bar">
+        <button class="btn sm primary" id="btn-mobile-menu" title="操作メニューを開く／閉じる">☰ メニュー</button>
+        <button class="btn sm" id="btn-m-zoom-in" title="拡大">＋</button>
+        <button class="btn sm" id="btn-m-zoom-out" title="縮小">－</button>
+        <button class="btn sm active" id="btn-m-loupe" title="虫眼鏡 ON/OFF">🔎</button>
+        <button class="btn sm" id="btn-m-fit" title="盤面全体を表示">全体</button>
+      </div>
+
+      <!-- Unified Right Desk Dock: Controls + Audio/BGM + Difficulty/Clock/Progress in 1 Column -->
+      <div class="desk-dock" id="right-desk-dock">
+        <div class="dock-row">
+          <button class="btn sm" id="btn-zoom-in" title="拡大">＋</button>
+          <button class="btn sm" id="btn-zoom-out" title="縮小">－</button>
+        </div>
+        <button class="btn sm active" id="btn-loupe-toggle" title="盤面内の虫眼鏡（拡大鏡）ON/OFF（Mキー）">🔎 虫眼鏡 ON</button>
+        <div class="dock-row">
+          <button class="btn sm primary" id="btn-view-work" title="ピースをつまみやすい作業倍率に拡大">🔍 作業</button>
+          <button class="btn sm" id="btn-view-fit" title="盤面全体を表示">全体</button>
+        </div>
+        <div class="dock-sep"></div>
+        <button class="btn" id="btn-save-modal">💾 保存</button>
+        <button class="btn" id="btn-fullscreen" title="全画面表示のON/OFF">⛶ 全画面 OFF</button>
+        <div class="dock-row">
+          <button class="btn sm active" id="btn-mute" title="効果音のON/OFF">🔊 効果音</button>
+          <button class="btn sm" id="btn-bgm" title="12時間ごとのループBGM ON/OFF（6:00〜18:00 昼曲 / 18:00〜6:00 夜曲）">🎵 BGM</button>
+        </div>
+        <div class="dock-sep"></div>
+        <button class="btn primary" id="btn-diff-modal" title="難易度（初級・中級・上級）を切り替え">🎯 初級 2,500</button>
+        <div class="pill" title="最大連結ピース数 / 全ピース">
+          <span>🧩</span>
+          <strong id="progress-text">連結 0 / 2,500</strong>
+        </div>
+        <div class="pill" title="24時間時計（1時間＝2分）">
+          <span id="sky-icon">☀️</span>
+          <strong id="clock-text">Day 1 10:00</strong>
+        </div>
+        <div class="pill" title="累計プレイ時間">
+          <span>⏱</span>
+          <strong id="playtime-text">00:00:00</strong>
+        </div>
+        <div class="dock-sep"></div>
+        <div class="dock-row">
+          <button class="btn sm hold-danger" id="btn-reset-all-hold" title="2秒長押しで全難易度のセーブデータを初期化"><span>🔄 全リセット</span></button>
+          <button class="btn sm hold-exit" id="btn-exit-hold" title="1.5秒長押しで自動保存して終了"><span>🚪 終了</span></button>
+        </div>
+        <div class="pill" id="pad-pill" style="display:none;">
+          <span>🎮</span>
+          <strong>パッド接続中</strong>
+        </div>
+      </div>
+
+      <!-- Clear Celebration Banner -->
+      <div id="clear-banner">
+        <h2 id="clear-title">✨ パズル完成おめでとう！</h2>
+        <p id="clear-summary">窓辺のホワイトパズル 完成 / 累計プレイ時間 00:00:00</p>
+        <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
+          <button class="btn primary sm" id="btn-admire">✨ じっくり眺める</button>
+          <button class="btn sm" id="btn-replay">🔄 最初からやり直す</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Individually Grabbable Puzzle Box Panel (Fixed Right) -->
+    <aside id="box-panel">
+      <div class="box-header">
+        <div class="box-title">
+          <span>📦 パズルの箱</span>
+          <span id="box-count-text">残り 2,500</span>
+        </div>
+        <div class="box-actions">
+          <div class="box-actions-row">
+            <button class="btn sm" id="btn-shake-box" title="箱の中をゆすって下のピースを出す">🔀 ゆする</button>
+            <button class="btn sm primary" id="btn-draw-one" title="ランダムに1個出す">✋ 1個</button>
+            <button class="btn sm" id="btn-draw-five" title="5個まとめて出す">5個</button>
+          </div>
+          <div class="box-actions-row">
+            <button class="btn sm" id="btn-return-all" title="合体済みの塊は残して、バラのピースだけ箱へ戻す">↩ 全戻し</button>
+            <button class="btn sm hold-danger" id="btn-reset-hold" title="1.5秒長押しで現在の難易度を最初からリセット"><span>🔄 リセット</span></button>
+          </div>
+        </div>
+      </div>
+      <div id="puzzle-box-btn" aria-label="パズルの箱（表面のピースを1個ずつ直接つまめます）">
+        <canvas id="box-pile-canvas"></canvas>
+      </div>
+      <div class="box-tip">
+        ・箱の表面から<strong>好きな1ピース</strong>を直接つまんで盤面へ運べます<br />
+        ・<strong>🔍 作業倍率</strong>で拡大すると1個ずつ見やすく組めます<br />
+        ・<strong>🔀 ゆする</strong>で下の層から新しいピースが出てきます
+      </div>
+    </aside>
+  </div>
+
+  <!-- Difficulty Select Modal -->
+  <div class="modal-backdrop" id="diff-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>🎯 難易度を選ぶ（正方形ホワイトパズル）</h3>
+        <button class="btn sm" id="btn-close-diff">✕</button>
+      </div>
+      <p style="font-size:12px;color:var(--text-muted);margin:0 0 12px;line-height:1.5;">
+        難易度ごとに進行状況が自動保存されます。いつでも切り替えて遊べます。
+      </p>
+      <div id="diff-list"></div>
+    </div>
+  </div>
+
+  <!-- Save / Load Modal -->
+  <div class="modal-backdrop" id="save-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="save-modal-title">💾 セーブ＆ロード</h3>
+        <button class="btn sm" id="btn-close-save">✕</button>
+      </div>
+      <div id="slot-container"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center;">
+        <button class="btn sm" id="btn-export-json">📤 JSON書き出し</button>
+        <button class="btn sm" id="btn-import-json">📥 JSON読み込み</button>
+        <button class="btn sm danger" id="btn-delete-autosave" style="margin-left:auto;">🗑 自動セーブ削除</button>
+        <input type="file" id="import-file-input" accept=".json,application/json" style="display:none;" />
+      </div>
+    </div>
+  </div>
+
+
+
+  <!-- Open-Notebook Manual Modal (opened by clicking the desk notebook!) -->
+  <div class="modal-backdrop" id="manual-modal">
+    <div class="notebook-modal-box">
+      <div class="notebook-top-bar">
+        <h3>📖 窓辺のホワイトパズル 取説ノート</h3>
+        <button class="btn sm" id="btn-close-manual">✕ ノートを閉じる</button>
+      </div>
+      <div class="notebook-spread">
+        <div class="notebook-page">
+          <div class="notebook-block">
+            <h4 class="notebook-sec-title">🧩 あそびかた（3段階の正方形）</h4>
+            <ul class="notebook-list">
+              <li><span class="nb-key">難易度</span><span><strong>初級 2,500</strong>（50×50）／<strong>中級 10,000</strong>（100×100）／<strong>上級 40,000</strong>（200×200）を右のテーブル上のボタンからいつでも切替できます。</span></li>
+              <li><span class="nb-key">虫眼鏡</span><span>盤面の中に ✋ カーソルを入れると自動で<strong>🔎 虫眼鏡（拡大鏡）</strong>が開き、細かいピースもくっきり見ながら掴めます（右のボタンや<strong>M</strong>キーでON/OFF）。</span></li>
+              <li><span class="nb-key">拡大作業</span><span>右の<strong>🔍 作業</strong>・<strong>＋/−</strong>・ホイール・L2/R2で盤面ごと拡大して組むこともできます。</span></li>
+              <li><span class="nb-key">くっつく</span><span>正しい隣同士のピースを近づけるとカチッと連結！くっついた塊ごと一緒に移動・90°回転できます。</span></li>
+            </ul>
+          </div>
+          <div class="notebook-block">
+            <h4 class="notebook-sec-title">📦 パズルの箱のボタン</h4>
+            <ul class="notebook-list">
+              <li><span class="nb-key">🔀 ゆする</span><span>箱の中をかき混ぜて、下の層に眠っているピースを表面に引き出します。</span></li>
+              <li><span class="nb-key">✋ 1個 / 5個</span><span>1個はランダムに取り出し、<strong>5個</strong>はくっつく相性のピースが2〜5個ランダムに混ざって出ます。</span></li>
+              <li><span class="nb-key">↩ 全戻し</span><span>2個以上合体している塊は盤面に残し、まだ合体していないバラのピースだけを箱の中へ戻します。</span></li>
+              <li><span class="nb-key">🔄 長押しリセット</span><span>1.5秒長押しすると、合体したピースも含めて現在の難易度を最初からやり直します。</span></li>
+              <li><span class="nb-key">🔄 全リセット</span><span>プレイ時間の下のボタンを2秒長押しすると、全難易度のセーブデータを初期化します。</span></li>
+              <li><span class="nb-key">🚪 終了</span><span>1.5秒長押しすると、現在の盤面を自動保存して安全に終了します。</span></li>
+            </ul>
+          </div>
+          <div class="notebook-block">
+            <h4 class="notebook-sec-title">🌞 24時間の窓の光＆セーブ</h4>
+            <p>
+              窓の外は24時間の流れ（ゲーム内1時間＝2分）で朝・昼・夕・夜へとゆっくり移り変わり、夜になると卓上ランプが電球色に灯ります。難易度ごとに自動保存＋右の<strong>💾 保存</strong>から3スロット保存＆JSON書き出しに対応しています。
+            </p>
+          </div>
+        </div>
+        <div class="notebook-page">
+          <div class="notebook-block">
+            <h4 class="notebook-sec-title">🖱️ マウス操作（✋アイコン統一）</h4>
+            <ul class="notebook-list">
+              <li><span class="nb-key">ドラッグ</span><span>ピースを掴んで運ぶ（箱↔盤面も自由）／何もない場所をドラッグでカメラ移動</span></li>
+              <li><span class="nb-key">クリック</span><span>ピースの上でクリックすると90°回転／机のノートをクリックで取説を開く</span></li>
+              <li><span class="nb-key">ホイール</span><span>カーソル位置に向けて拡大・縮小</span></li>
+            </ul>
+          </div>
+          <div class="notebook-block">
+            <h4 class="notebook-sec-title">⌨️ キーボード操作</h4>
+            <ul class="notebook-list">
+              <li><span class="nb-key">W A S D / ↑↓←→</span><span>画面全体の ✋ カーソル移動（箱の中や全ボタン・ノートもOK）</span></li>
+              <li><span class="nb-key">Space</span><span>ボタン決定・ノートを開く／押しっぱなしでピースを掴んで運ぶ（離すと置く・短押しで90°回転）</span></li>
+              <li><span class="nb-key">Enter / R</span><span>カーソル下または掴み中のピースを90°回転（ボタン上ならEnterで決定）</span></li>
+              <li><span class="nb-key">Esc</span><span>開いているノートやメニューを閉じる</span></li>
+            </ul>
+          </div>
+          <div class="notebook-block">
+            <h4 class="notebook-sec-title">🎮 ゲームパッド操作</h4>
+            <ul class="notebook-list">
+              <li><span class="nb-key">左スティック / 十字</span><span>画面全体の ✋ カーソル移動</span></li>
+              <li><span class="nb-key">○ / ×</span><span>ボタン決定・ノートを開く・ピースを掴む / 置く</span></li>
+              <li><span class="nb-key">□ / △</span><span><strong>□</strong>：90°回転 ／ <strong>△</strong>：閉じる・箱から1個出す</span></li>
+              <li><span class="nb-key">右スティック / L2・R2</span><span>カメラ移動（パン）／ 縮小・拡大</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Safe Exit Modal -->
+  <div class="modal-backdrop" id="exit-modal">
+    <div class="modal-box" style="max-width:400px;text-align:center;">
+      <h3 style="margin-bottom:10px;font-size:18px;color:#fde68a;">☕ おつかれさまでした</h3>
+      <p id="exit-summary" style="font-size:13px;line-height:1.7;color:rgba(255,250,240,0.88);margin-bottom:16px;">
+        現在の盤面を自動保存して終了しました。<br />このままブラウザのタブを閉じて大丈夫です。
+      </p>
+      <button class="btn primary" id="btn-resume-from-exit" style="width:100%;">▶ パズルに戻る</button>
+    </div>
+  </div>
+
+  <!-- 12h Day/Night Looping BGM tracks (6:00-18:00 Day / 18:00-6:00 Night) -->
+  <audio id="bgm-audio" loop preload="auto"></audio>
+  <audio id="bgm-audio-night" loop preload="auto"></audio>
+  <div id="virtual-cursor" aria-hidden="true"><span class="vc-hand">✋</span></div>
+  <div id="toast"></div>
+
+  <script src="game.js" defer></script>
+</body>
+</html>
