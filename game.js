@@ -886,6 +886,15 @@
         ];
       }
 
+      function worldToScreen(wx, wy) {
+        const cw = canvas.clientWidth;
+        const ch = canvas.clientHeight;
+        return [
+          (wx - state.camX) * state.zoom + cw / 2,
+          (wy - state.camY) * state.zoom + ch / 2
+        ];
+      }
+
       function getMinZoom() {
         const cw = Math.max(1, canvas.clientWidth);
         const ch = Math.max(1, canvas.clientHeight);
@@ -1328,21 +1337,47 @@
         const rect = canvas.getBoundingClientRect();
         const px = targetScreenX - rect.left;
         const py = targetScreenY - rect.top;
-        const [wx, wy] = screenToWorld(px, py);
+        let [wx, wy] = screenToWorld(px, py);
+
+        // When touching/dragging a piece, center the lens cleanly on that piece so there is zero offset!
+        if (state.dragAnchorPieceId >= 0 && pInBox[state.dragAnchorPieceId] === 0) {
+          wx = pX[state.dragAnchorPieceId];
+          wy = pY[state.dragAnchorPieceId];
+        }
 
         // Activate when cursor/finger is inside (or right along the border of) the square puzzle board
         if (Math.abs(wx) > BOARD_W / 2 + 26 || Math.abs(wy) > BOARD_H / 2 + 26) return;
 
         const LOUPE_R = isTouchMode ? 88 : 96;
-        // On touch, float lens above finger so the finger never hides the magnified view
-        const cx = Math.max(LOUPE_R + 10, Math.min(rect.width - LOUPE_R - 10, px));
+        const [focusSx, focusSy] = worldToScreen(wx, wy);
+        // On touch, float lens above the focus point so the finger never hides the magnified view
+        const cx = Math.max(LOUPE_R + 10, Math.min(rect.width - LOUPE_R - 10, focusSx));
         const cy = isTouchMode
-          ? (py - LOUPE_R - 36 >= 12 ? py - LOUPE_R - 36 : Math.min(rect.height - LOUPE_R - 10, py + LOUPE_R + 36))
+          ? (focusSy - LOUPE_R - 42 >= 12 ? focusSy - LOUPE_R - 42 : Math.min(rect.height - LOUPE_R - 10, focusSy + LOUPE_R + 42))
           : py;
         const loupeZoom = Math.max(state.zoom * 2.4, 68 / PW);
         const halfWorld = LOUPE_R / loupeZoom + PW * 1.6;
 
         ctx.save();
+
+        // On touch, show a subtle target ring & guide line from the exact magnified spot up to the lens
+        if (isTouchMode) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(251, 191, 36, 0.72)";
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(focusSx, focusSy);
+          ctx.lineTo(cx, cy);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.arc(focusSx, focusSy, 7, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(251, 191, 36, 0.92)";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.restore();
+        }
 
         // Handle extending down-right (45°) behind the brass rim
         ctx.save();
@@ -1550,15 +1585,29 @@
         return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
       }
 
-      function hitTestPieceAtWorld(wx, wy) {
-        const hitPad = Math.max(PW * 0.62, 14 / Math.max(0.5, state.zoom));
+      function hitTestPieceAtWorld(wx, wy, isTouch) {
+        const directPad = PW * 0.65;
         for (let i = boardIds.length - 1; i >= 0; i--) {
           const id = boardIds[i];
-          if (Math.abs(wx - pX[id]) <= hitPad && Math.abs(wy - pY[id]) <= hitPad) {
+          if (Math.abs(wx - pX[id]) <= directPad && Math.abs(wy - pY[id]) <= directPad) {
             return id;
           }
         }
-        return -1;
+        const touchScreenPx = isTouch ? 26 : 14;
+        const hitPad = Math.max(directPad, touchScreenPx / Math.max(0.12, state.zoom));
+        let bestId = -1;
+        let bestDistSq = hitPad * hitPad;
+        for (let i = boardIds.length - 1; i >= 0; i--) {
+          const id = boardIds[i];
+          const dx = wx - pX[id];
+          const dy = wy - pY[id];
+          const d2 = dx * dx + dy * dy;
+          if (d2 <= bestDistSq) {
+            bestDistSq = d2;
+            bestId = id;
+          }
+        }
+        return bestId;
       }
 
       function hitTestBoxPiece(clientX, clientY) {
@@ -1607,12 +1656,13 @@
       const activePointers = new Map();
       let lastPinchDist = 0;
 
-      function handleBoardDragMove(clientX, clientY) {
+      function handleBoardDragMove(clientX, clientY, isTouch) {
         const rect = canvas.getBoundingClientRect();
         const [wx, wy] = screenToWorld(clientX - rect.left, clientY - rect.top);
         if (state.dragGroupId !== null) {
           if (!state.dragMoved) {
-            if (Math.hypot(clientX - state.dragStartScreenX, clientY - state.dragStartScreenY) >= CLICK_MOVE_THRESHOLD) {
+            const tapThreshold = isTouch ? 16 : CLICK_MOVE_THRESHOLD;
+            if (Math.hypot(clientX - state.dragStartScreenX, clientY - state.dragStartScreenY) >= tapThreshold) {
               state.dragMoved = true;
             }
           }
@@ -1683,7 +1733,7 @@
 
         const rect = canvas.getBoundingClientRect();
         const [wx, wy] = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
-        const hitId = hitTestPieceAtWorld(wx, wy);
+        const hitId = hitTestPieceAtWorld(wx, wy, e.pointerType === "touch");
 
         if (hitId >= 0 && !state.cleared) {
           state.dragGroupId = pGroup[hitId];
@@ -1743,7 +1793,7 @@
           return;
         }
         if (state.dragGroupId !== null && state.boxDragPointerId === null) {
-          handleBoardDragMove(e.clientX, e.clientY);
+          handleBoardDragMove(e.clientX, e.clientY, e.pointerType === "touch");
         } else if (isPanning) {
           const dx = (e.clientX - panLastX) / state.zoom;
           const dy = (e.clientY - panLastY) / state.zoom;
@@ -3114,9 +3164,9 @@
           saveToStorage(getAutoSaveKey(), true);
         }
 
+        requestAnimationFrame(loop);
         pollVirtualInputs(dt);
         drawWindowAndTable(getLightingState(state.gameMinutes));
-        requestAnimationFrame(loop);
       }
 
       // =========================================================
