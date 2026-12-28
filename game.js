@@ -2,72 +2,83 @@
       "use strict";
 
       // =========================================================
-      // Difficulty Configurations (1:1 Square Board & 1:1 Square Pieces)
+      // Difficulty Configurations (Rectangular Board & Larger 1:1 Square Pieces)
       // =========================================================
       const DIFFICULTIES = {
         beginner: {
           key: "beginner",
           label: "初級",
-          grid: 50,
-          total: 2500,
-          workZoom: 4.5,
+          cols: 60,
+          rows: 40,
+          boardW: 1200,
+          boardH: 800,
+          total: 2400,
+          workZoom: 4.2,
           maxZoom: 11,
-          desc: "50 × 50 ＝ 2,500ピース（じっくり楽しめる本格入門）"
+          desc: "60 × 40 ＝ 2,400ピース（大きめピースでじっくり楽しめる本格入門）"
         },
         intermediate: {
           key: "intermediate",
           label: "中級",
-          grid: 100,
+          cols: 125,
+          rows: 80,
+          boardW: 1250,
+          boardH: 800,
           total: 10000,
-          workZoom: 9.0,
+          workZoom: 8.4,
           maxZoom: 22,
-          desc: "100 × 100 ＝ 10,000ピース（純白1万ピースの大台）"
+          desc: "125 × 80 ＝ 10,000ピース（純白1万ピースの大台）"
         },
         advanced: {
           key: "advanced",
           label: "上級",
-          grid: 200,
+          cols: 250,
+          rows: 160,
+          boardW: 1250,
+          boardH: 800,
           total: 40000,
-          workZoom: 18.0,
+          workZoom: 16.8,
           maxZoom: 42,
-          desc: "200 × 200 ＝ 40,000ピース（200×200の究極ホワイトパズル）"
+          desc: "250 × 160 ＝ 40,000ピース（250×160の究極ホワイトパズル）"
         }
       };
 
-      const BOARD_W = 960;
-      const BOARD_H = 960;
+      let BOARD_W = DIFFICULTIES.beginner.boardW;
+      let BOARD_H = DIFFICULTIES.beginner.boardH;
       const FRAME_PAD = 150;
       const TABLE_MARGIN_X = 420;
       const TABLE_MARGIN_TOP = 260;
       const TABLE_MARGIN_BOT = 220;
-      const TABLE_MIN_X = -BOARD_W / 2 - TABLE_MARGIN_X;
-      const TABLE_MAX_X = BOARD_W / 2 + TABLE_MARGIN_X;
-      const TABLE_MIN_Y = -BOARD_H / 2 - TABLE_MARGIN_TOP;
-      const TABLE_MAX_Y = BOARD_H / 2 + TABLE_MARGIN_BOT;
+      let TABLE_MIN_X = -BOARD_W / 2 - TABLE_MARGIN_X;
+      let TABLE_MAX_X = BOARD_W / 2 + TABLE_MARGIN_X;
+      let TABLE_MIN_Y = -BOARD_H / 2 - TABLE_MARGIN_TOP;
+      let TABLE_MAX_Y = BOARD_H / 2 + TABLE_MARGIN_BOT;
       const CLICK_MOVE_THRESHOLD = 6;
       const MAX_BOX_SURFACE = 120;
       const BOX_PIECE_VISUAL_SIZE = 32; // Crisp uniform visual piece size inside the box!
       const BASE_GAME_MIN_PER_REAL_SEC = 0.5; // 1 in-game hour = 2 real minutes
 
-      const NOTEBOOK_WORLD_X = -BOARD_W / 2 - 116;
+      let NOTEBOOK_WORLD_X = -BOARD_W / 2 - 116;
       const NOTEBOOK_WORLD_Y = -50;
       const NOTEBOOK_WORLD_ROT = -0.06;
 
+      const APP_VERSION = "2.0";
       const STORAGE_BASE = "TeamRYO_WhitePuzzleProd_v1_";
       // 12時間ごとのループBGM（6:00〜18:00 昼用 / 18:00〜翌6:00 夜用）
-      const BGM_DAY_SRC = "assets/audio/bgm_day.mp3";
-      const BGM_NIGHT_SRC = "assets/audio/bgm_night.mp3";
+      const BGM_DAY_SRC = "./assets/audio/bgm_day.mp3";
+      const BGM_NIGHT_SRC = "./assets/audio/bgm_night.mp3";
       const BGM_MAX_VOL = 0.38;
       const BGM_FADE_SEC = 2.5;
       const LAST_DIFF_KEY = STORAGE_BASE + "last_difficulty";
+      const ORIENT_KEY = STORAGE_BASE + "board_orientation";
 
-      // Active stage metrics (updated on loadDifficulty)
+      // Active stage metrics (updated on loadDifficulty / syncBoardGeometry)
       let currentDiff = DIFFICULTIES.beginner;
-      let COLS = currentDiff.grid;
-      let ROWS = currentDiff.grid;
+      let COLS = currentDiff.cols;
+      let ROWS = currentDiff.rows;
       let TOTAL_PIECES = currentDiff.total;
-      let PW = BOARD_W / COLS;
-      let PH = BOARD_H / ROWS;
+      let PW = currentDiff.boardW / COLS;
+      let PH = currentDiff.boardH / ROWS;
       let SNAP_DIST = PW * 0.36;
 
       // High-performance Typed Arrays for up to 40,000 pieces
@@ -133,8 +144,78 @@
         touchLoupeY: 0,
 
         snapFx: [],
-        maxClusterSize: 0
+        maxClusterSize: 0,
+        boardOrientation: "landscape",
+        onTitleScreen: true
       };
+
+      function syncBoardGeometry() {
+        const isPortrait = state.boardOrientation === "portrait";
+        BOARD_W = isPortrait ? currentDiff.boardH : currentDiff.boardW;
+        BOARD_H = isPortrait ? currentDiff.boardW : currentDiff.boardH;
+        TABLE_MIN_X = -BOARD_W / 2 - TABLE_MARGIN_X;
+        TABLE_MAX_X = BOARD_W / 2 + TABLE_MARGIN_X;
+        TABLE_MIN_Y = -BOARD_H / 2 - TABLE_MARGIN_TOP;
+        TABLE_MAX_Y = BOARD_H / 2 + TABLE_MARGIN_BOT;
+        NOTEBOOK_WORLD_X = -BOARD_W / 2 - 116;
+        PW = currentDiff.boardW / COLS;
+        PH = currentDiff.boardH / ROWS;
+        SNAP_DIST = PW * 0.36;
+      }
+
+      function updateBoardOrientButton() {
+        const btn = document.getElementById("btn-board-orient");
+        if (!btn) return;
+        const isPortrait = state.boardOrientation === "portrait";
+        btn.textContent = isPortrait ? "↕ 縦盤面" : "↔ 横盤面";
+        btn.classList.toggle("active", isPortrait);
+      }
+
+      function setBoardOrientation(nextOrient, silent) {
+        const normalized = nextOrient === "portrait" ? "portrait" : "landscape";
+        if (state.boardOrientation === normalized) {
+          syncBoardGeometry();
+          updateBoardOrientButton();
+          return;
+        }
+        const prev = state.boardOrientation;
+        state.boardOrientation = normalized;
+        syncBoardGeometry();
+
+        // Rotate all placed/merged pieces 90 deg in-place without breaking clusters
+        if (prev === "landscape" && normalized === "portrait") {
+          for (let i = 0; i < boardIds.length; i++) {
+            const id = boardIds[i];
+            const nx = -pY[id];
+            const ny = pX[id];
+            pX[id] = nx;
+            pY[id] = ny;
+            pRot[id] = (pRot[id] + 1) % 4;
+          }
+        } else if (prev === "portrait" && normalized === "landscape") {
+          for (let i = 0; i < boardIds.length; i++) {
+            const id = boardIds[i];
+            const nx = pY[id];
+            const ny = -pX[id];
+            pX[id] = nx;
+            pY[id] = ny;
+            pRot[id] = (pRot[id] + 3) % 4;
+          }
+        }
+
+        try {
+          localStorage.setItem(ORIENT_KEY, normalized);
+        } catch (e) {}
+        updateBoardOrientButton();
+        fitCameraToTable();
+        saveToStorage(getAutoSaveKey(), true);
+        if (!silent) {
+          const dimLabel = normalized === "portrait"
+            ? currentDiff.rows + "×" + currentDiff.cols
+            : currentDiff.cols + "×" + currentDiff.rows;
+          showToast("盤面を" + (normalized === "portrait" ? "縦長" : "横長") + "（" + dimLabel + "）に切り替えました");
+        }
+      }
 
       function fmtNum(n) {
         return Number(n).toLocaleString("ja-JP");
@@ -223,21 +304,26 @@
       }
 
       function buildSavePayload() {
+        const isPortrait = state.boardOrientation === "portrait";
         const boardData = [];
         for (let i = 0; i < boardIds.length; i++) {
           const id = boardIds[i];
+          const lx = isPortrait ? pY[id] : pX[id];
+          const ly = isPortrait ? -pX[id] : pY[id];
+          const lrot = isPortrait ? (pRot[id] + 3) % 4 : pRot[id];
           boardData.push([
             id,
-            Math.round(pX[id] * 100) / 100,
-            Math.round(pY[id] * 100) / 100,
-            pRot[id],
+            Math.round(lx * 100) / 100,
+            Math.round(ly * 100) / 100,
+            lrot,
             pGroup[id]
           ]);
         }
         return {
-          version: 3,
+          version: 4,
           diffKey: currentDiff.key,
-          grid: COLS,
+          cols: COLS,
+          rows: ROWS,
           seed: state.seed,
           cleared: state.cleared,
           gameMinutes: state.gameMinutes,
@@ -271,8 +357,85 @@
         }
       }
 
+      function isCompatibleSave(data, diffKey) {
+        const cfg = DIFFICULTIES[diffKey];
+        if (!cfg || !data) return false;
+        return data.diffKey === cfg.key && data.cols === cfg.cols && data.rows === cfg.rows;
+      }
+
+      function migrateLegacySavesIfNeeded() {
+        let removedCount = 0;
+        try {
+          Object.keys(DIFFICULTIES).forEach((k) => {
+            const keys = [getAutoSaveKey(k), getSlotKey(1, k), getSlotKey(2, k), getSlotKey(3, k)];
+            keys.forEach((storageKey) => {
+              const raw = localStorage.getItem(storageKey);
+              if (!raw) return;
+              try {
+                const parsed = JSON.parse(raw);
+                if (!isCompatibleSave(parsed, k)) {
+                  localStorage.removeItem(storageKey);
+                  removedCount++;
+                }
+              } catch (e) {
+                localStorage.removeItem(storageKey);
+                removedCount++;
+              }
+            });
+          });
+        } catch (e) {}
+        return removedCount;
+      }
+
+      function updateTitleScreenUI() {
+        const labelEl = document.getElementById("title-start-label");
+        const metaEl = document.getElementById("title-start-meta");
+        if (!labelEl || !metaEl) return;
+        const meta = readStorageMeta(getAutoSaveKey(currentDiff.key));
+        const hasProgress =
+          meta &&
+          isCompatibleSave(meta, currentDiff.key) &&
+          ((Array.isArray(meta.board) && meta.board.length > 0) || (meta.playSeconds || 0) > 5);
+        const dimStr =
+          state.boardOrientation === "portrait"
+            ? currentDiff.rows + "×" + currentDiff.cols
+            : currentDiff.cols + "×" + currentDiff.rows;
+        if (hasProgress) {
+          const linked = meta.maxClusterSize >= 2 ? meta.maxClusterSize : 0;
+          labelEl.textContent = "▶ つづきから";
+          metaEl.textContent =
+            currentDiff.label +
+            " " +
+            fmtNum(currentDiff.total) +
+            "（" +
+            dimStr +
+            "） · 連結 " +
+            fmtNum(linked) +
+            " · ⏱ " +
+            formatDuration(meta.playSeconds || 0);
+        } else {
+          labelEl.textContent = "🧩 パズルをはじめる";
+          metaEl.textContent = currentDiff.label + " " + fmtNum(currentDiff.total) + "ピース（" + dimStr + "）";
+        }
+      }
+
+      function showTitleScreen() {
+        state.onTitleScreen = true;
+        updateTitleScreenUI();
+        const el = document.getElementById("title-screen");
+        if (el) el.classList.remove("hidden");
+      }
+
+      function dismissTitleScreen() {
+        state.onTitleScreen = false;
+        const el = document.getElementById("title-screen");
+        if (el) el.classList.add("hidden");
+        ensureAudio();
+        fitCameraToTable();
+      }
+
       function applySavePayload(data) {
-        if (!data || data.diffKey !== currentDiff.key || data.grid !== COLS) return false;
+        if (!data || data.diffKey !== currentDiff.key || data.cols !== COLS || data.rows !== ROWS) return false;
         const backup = buildSavePayload();
         try {
           initPiecesData(data.seed || state.seed);
@@ -281,6 +444,7 @@
           state.dayCount = typeof data.dayCount === "number" ? data.dayCount : 1;
           state.playSeconds = typeof data.playSeconds === "number" ? data.playSeconds : 0;
 
+          const isPortrait = state.boardOrientation === "portrait";
           const boardList = Array.isArray(data.board) ? data.board : [];
           const onBoardSet = new Set();
           boardIds = [];
@@ -293,9 +457,12 @@
             const id = row[0] | 0;
             if (id < 0 || id >= TOTAL_PIECES) continue;
             pInBox[id] = 0;
-            pX[id] = Number(row[1]) || 0;
-            pY[id] = Number(row[2]) || 0;
-            pRot[id] = ((row[3] | 0) % 4 + 4) % 4;
+            const lx = Number(row[1]) || 0;
+            const ly = Number(row[2]) || 0;
+            const lrot = ((row[3] | 0) % 4 + 4) % 4;
+            pX[id] = isPortrait ? -ly : lx;
+            pY[id] = isPortrait ? lx : ly;
+            pRot[id] = isPortrait ? (lrot + 1) % 4 : lrot;
             const gid = row[4] | 0;
             pGroup[id] = gid >= 0 && gid < TOTAL_PIECES ? gid : id;
             pZ[id] = ++state.zCounter;
@@ -974,7 +1141,8 @@
         ctx.fillRect(TABLE_MIN_X - 80, TABLE_MIN_Y - 80, (TABLE_MAX_X - TABLE_MIN_X) + 160, (TABLE_MAX_Y - TABLE_MIN_Y) + 160);
 
         // Subtle warm desk vignette
-        const vGrad = ctx.createRadialGradient(0, 0, BOARD_W * 0.25, 0, 0, BOARD_W * 1.15);
+        const boardMaxDim = Math.max(BOARD_W, BOARD_H);
+        const vGrad = ctx.createRadialGradient(0, 0, boardMaxDim * 0.25, 0, 0, boardMaxDim * 1.15);
         vGrad.addColorStop(0, "rgba(255, 245, 228, 0.08)");
         vGrad.addColorStop(1, "rgba(42, 26, 12, 0.24)");
         ctx.fillStyle = vGrad;
@@ -1307,7 +1475,7 @@
           ctx.fillRect(TABLE_MIN_X - 80, TABLE_MIN_Y - 80, (TABLE_MAX_X - TABLE_MIN_X) + 160, (TABLE_MAX_Y - TABLE_MIN_Y) + 160);
         }
         if (L.lamp > 0.04) {
-          const lg = ctx.createRadialGradient(lampBaseX + 140, lampBaseY + 140, 40, 0, 0, BOARD_W * 1.05);
+          const lg = ctx.createRadialGradient(lampBaseX + 140, lampBaseY + 140, 40, 0, 0, Math.max(BOARD_W, BOARD_H) * 1.05);
           lg.addColorStop(0, `rgba(255, 206, 128, ${(L.lamp * 0.36).toFixed(3)})`);
           lg.addColorStop(0.55, `rgba(255, 184, 96, ${(L.lamp * 0.14).toFixed(3)})`);
           lg.addColorStop(1, "rgba(255, 184, 96, 0)");
@@ -2389,12 +2557,11 @@
       function loadDifficulty(diffKey, forceFresh) {
         const cfg = DIFFICULTIES[diffKey] || DIFFICULTIES.beginner;
         currentDiff = cfg;
-        COLS = cfg.grid;
-        ROWS = cfg.grid;
+        COLS = cfg.cols;
+        ROWS = cfg.rows;
         TOTAL_PIECES = cfg.total;
-        PW = BOARD_W / COLS;
-        PH = BOARD_H / ROWS;
-        SNAP_DIST = PW * 0.36;
+        syncBoardGeometry();
+        updateBoardOrientButton();
 
         try {
           localStorage.setItem(LAST_DIFF_KEY, cfg.key);
@@ -2408,11 +2575,14 @@
         if (saved && applySavePayload(saved)) {
           showToast(cfg.label + "（" + fmtNum(cfg.total) + "ピース）の続きを読み込みました");
         } else {
-          initPiecesData(20261224 + cfg.grid * 31);
+          initPiecesData(20261224 + cfg.cols * 31 + cfg.rows * 17);
           updateHUDCounts();
           drawBoxPile();
           saveToStorage(getAutoSaveKey(cfg.key), true);
-          showToast(cfg.label + "（" + cfg.grid + "×" + cfg.grid + "＝" + fmtNum(cfg.total) + "ピース）を開始しました");
+          const dimText = state.boardOrientation === "portrait"
+            ? cfg.rows + "×" + cfg.cols
+            : cfg.cols + "×" + cfg.rows;
+          showToast(cfg.label + "（" + dimText + "＝" + fmtNum(cfg.total) + "ピース）を開始しました");
         }
         fitCameraToTable();
       }
@@ -2431,7 +2601,7 @@
           btn.className = "diff-card" + (currentDiff.key === key ? " active" : "");
           btn.innerHTML = `
             <div class="diff-meta">
-              <strong>${cfg.label} — ${fmtNum(cfg.total)}ピース（${cfg.grid}×${cfg.grid}）</strong>
+              <strong>${cfg.label} — ${fmtNum(cfg.total)}ピース（${cfg.cols}×${cfg.rows}）</strong>
               <span>${cfg.desc}</span><br />
               <span>進捗：連結 ${fmtNum(linked)} / 盤面 ${fmtNum(onBoard)}個 / ⏱ ${timeStr}</span>
             </div>
@@ -2443,6 +2613,7 @@
               loadDifficulty(key, false);
             }
             document.getElementById("diff-modal").classList.remove("open");
+            if (state.onTitleScreen) dismissTitleScreen();
           });
           container.appendChild(btn);
         });
@@ -2999,6 +3170,24 @@
       }
 
       document.getElementById("btn-loupe-toggle").addEventListener("click", toggleLoupe);
+      document.getElementById("btn-board-orient").addEventListener("click", () => {
+        setBoardOrientation(state.boardOrientation === "portrait" ? "landscape" : "portrait", false);
+      });
+
+      document.getElementById("btn-title-start").addEventListener("click", () => {
+        dismissTitleScreen();
+      });
+      document.getElementById("btn-title-diff").addEventListener("click", () => {
+        renderDifficultyList();
+        document.getElementById("diff-modal").classList.add("open");
+      });
+      document.getElementById("btn-title-manual").addEventListener("click", () => {
+        document.getElementById("manual-modal").classList.add("open");
+      });
+      document.getElementById("btn-exit-to-title").addEventListener("click", () => {
+        document.getElementById("exit-modal").classList.remove("open");
+        showTitleScreen();
+      });
       document.getElementById("btn-view-work").addEventListener("click", zoomToWorkScale);
       document.getElementById("btn-view-fit").addEventListener("click", fitCameraToTable);
 
@@ -3141,7 +3330,7 @@
           state.gameMinutes -= 1440;
           state.dayCount += 1;
         }
-        if (!state.cleared) {
+        if (!state.cleared && !state.onTitleScreen) {
           state.playSeconds += dt;
         }
         updateBgmCrossfade(dt);
@@ -3175,12 +3364,22 @@
       window.addEventListener("resize", resizeCanvases);
       window.addEventListener("load", () => {
         resizeCanvases();
+        const migratedCount = migrateLegacySavesIfNeeded();
+        if (migratedCount > 0) {
+          const noteEl = document.getElementById("title-migration-note");
+          if (noteEl) noteEl.classList.add("show");
+        }
         let startKey = "beginner";
         try {
           const last = localStorage.getItem(LAST_DIFF_KEY);
           if (last && DIFFICULTIES[last]) startKey = last;
+          const savedOrient = localStorage.getItem(ORIENT_KEY);
+          if (savedOrient === "portrait" || savedOrient === "landscape") {
+            state.boardOrientation = savedOrient;
+          }
         } catch (e) {}
         loadDifficulty(startKey, false);
+        showTitleScreen();
         requestAnimationFrame(loop);
       });
     })();

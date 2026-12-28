@@ -3,15 +3,41 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>窓辺のホワイトパズル — 本番版（初級2,500 / 中級10,000 / 上級40,000）</title>
-    <meta name="description" content="窓辺の学習机で楽しむ真っ白なジグソーパズル。初級2,500・中級10,000・上級40,000ピース、24時間の光と12時間ごとの昼夜BGM付き。PC・スマホ・ゲームパッド対応。" />
-  <meta property="og:title" content="窓辺のホワイトパズル | Team RYO" />
-  <meta property="og:description" content="初級2,500〜上級40,000ピースの純白ジグソーパズル。窓から差し込む24時間の光と昼夜ループBGMで、自分のペースでのんびり遊べます。" />
-  <meta property="og:type" content="website" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233b2d22'/%3E%3Cpath d='M18 22h8a5 5 0 0 1 10 0h10v10a5 5 0 0 1 0 10v10H18V42a5 5 0 0 0 0-10V22z' fill='%23ffffff' stroke='%23d6c7b4' stroke-width='2'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css" />
+  <title>窓辺のホワイトパズル Ver 2.0（初級2,400 / 中級10,000 / 上級40,000）</title>
+  <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
+  <!-- Title Screen Overlay (Ver 2.0) -->
+  <div id="title-screen" role="dialog" aria-modal="true" aria-labelledby="title-main-heading">
+    <div class="title-card">
+      <div class="title-emblem" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="36" height="36" fill="none">
+          <path d="M16 18h10a5 5 0 1 1 10 0h10v10a5 5 0 1 1 0 10v10H36a5 5 0 1 0-10 0H16V38a5 5 0 1 0 0-10V18z" fill="#fffdf8" stroke="#d8cfc0" stroke-width="2" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="title-ver-badge" id="title-ver-badge">Ver 2.0</div>
+      <h1 class="title-main" id="title-main-heading">窓辺のホワイトパズル</h1>
+      <p class="title-sub">Window-Side Pure White Jigsaw</p>
+      <div class="title-migration-note" id="title-migration-note">
+        ✨ Ver 2.0（長方形盤面・大きめピース）への更新に伴い、旧正方形版のセーブデータを自動で初期化しました。
+      </div>
+      <div class="title-actions">
+        <button class="btn primary title-start-btn" id="btn-title-start">
+          <span id="title-start-label">🧩 パズルをはじめる</span>
+          <span class="title-start-meta" id="title-start-meta">初級 2,400ピース（60×40）</span>
+        </button>
+        <div class="title-sub-row">
+          <button class="btn" id="btn-title-diff">🎯 難易度をえらぶ</button>
+          <button class="btn" id="btn-title-manual">📖 あそびかた</button>
+        </div>
+      </div>
+      <div class="title-footer">
+        <span>初級 2,400 ／ 中級 10,000 ／ 上級 40,000</span>
+        <span id="title-footer-ver">Ver 2.0 · Team RYO</span>
+      </div>
+    </div>
+  </div>
+
   <div id="app">
     <div id="stage-wrap">
       <canvas id="board-canvas"></canvas>
@@ -39,15 +65,16 @@
         <div class="dock-sep"></div>
         <button class="btn" id="btn-save-modal">💾 保存</button>
         <button class="btn" id="btn-fullscreen" title="全画面表示のON/OFF">⛶ 全画面 OFF</button>
+        <button class="btn" id="btn-board-orient" title="盤面の向きを横長・縦長で手動切替（自動回転なし）">↔ 横盤面</button>
         <div class="dock-row">
           <button class="btn sm active" id="btn-mute" title="効果音のON/OFF">🔊 効果音</button>
           <button class="btn sm" id="btn-bgm" title="12時間ごとのループBGM ON/OFF（6:00〜18:00 昼曲 / 18:00〜6:00 夜曲）">🎵 BGM</button>
         </div>
         <div class="dock-sep"></div>
-        <button class="btn primary" id="btn-diff-modal" title="難易度（初級・中級・上級）を切り替え">🎯 初級 2,500</button>
+        <button class="btn primary" id="btn-diff-modal" title="難易度（初級・中級・上級）を切り替え">🎯 初級 2,400</button>
         <div class="pill" title="最大連結ピース数 / 全ピース">
           <span>🧩</span>
-          <strong id="progress-text">連結 0 / 2,500</strong>
+          <strong id="progress-text">連結 0 / 2,400</strong>
         </div>
         <div class="pill" title="24時間時計（1時間＝2分）">
           <span id="sky-icon">☀️</span>
@@ -84,7 +111,7 @@
       <div class="box-header">
         <div class="box-title">
           <span>📦 パズルの箱</span>
-          <span id="box-count-text">残り 2,500</span>
+          <span id="box-count-text">残り 2,400</span>
         </div>
         <div class="box-actions">
           <div class="box-actions-row">
@@ -113,7 +140,7 @@
   <div class="modal-backdrop" id="diff-modal">
     <div class="modal-box">
       <div class="modal-header">
-        <h3>🎯 難易度を選ぶ（正方形ホワイトパズル）</h3>
+        <h3>🎯 難易度を選ぶ（長方形ホワイトパズル）</h3>
         <button class="btn sm" id="btn-close-diff">✕</button>
       </div>
       <p style="font-size:12px;color:var(--text-muted);margin:0 0 12px;line-height:1.5;">
@@ -152,9 +179,10 @@
       <div class="notebook-spread">
         <div class="notebook-page">
           <div class="notebook-block">
-            <h4 class="notebook-sec-title">🧩 あそびかた（3段階の正方形）</h4>
+            <h4 class="notebook-sec-title">🧩 あそびかた（3段階の長方形・縦横切替）</h4>
             <ul class="notebook-list">
-              <li><span class="nb-key">難易度</span><span><strong>初級 2,500</strong>（50×50）／<strong>中級 10,000</strong>（100×100）／<strong>上級 40,000</strong>（200×200）を右のテーブル上のボタンからいつでも切替できます。</span></li>
+              <li><span class="nb-key">難易度</span><span><strong>初級 2,400</strong>（60×40）／<strong>中級 10,000</strong>（125×80）／<strong>上級 40,000</strong>（250×160）を右のテーブル上のボタンからいつでも切替できます。</span></li>
+              <li><span class="nb-key">縦横切替</span><span>右の<strong>↔ 横盤面 / ↕ 縦盤面</strong>ボタンで、組んだピースを保ったまま盤面の向きを手動で90°切り替えられます（自動回転はしません）。</span></li>
               <li><span class="nb-key">虫眼鏡</span><span>盤面の中に ✋ カーソルを入れると自動で<strong>🔎 虫眼鏡（拡大鏡）</strong>が開き、細かいピースもくっきり見ながら掴めます（右のボタンや<strong>M</strong>キーでON/OFF）。</span></li>
               <li><span class="nb-key">拡大作業</span><span>右の<strong>🔍 作業</strong>・<strong>＋/−</strong>・ホイール・L2/R2で盤面ごと拡大して組むこともできます。</span></li>
               <li><span class="nb-key">くっつく</span><span>正しい隣同士のピースを近づけるとカチッと連結！くっついた塊ごと一緒に移動・90°回転できます。</span></li>
@@ -217,7 +245,10 @@
       <p id="exit-summary" style="font-size:13px;line-height:1.7;color:rgba(255,250,240,0.88);margin-bottom:16px;">
         現在の盤面を自動保存して終了しました。<br />このままブラウザのタブを閉じて大丈夫です。
       </p>
-      <button class="btn primary" id="btn-resume-from-exit" style="width:100%;">▶ パズルに戻る</button>
+      <div style="display:flex;gap:8px;">
+        <button class="btn" id="btn-exit-to-title" style="flex:1;">🏠 タイトルへ</button>
+        <button class="btn primary" id="btn-resume-from-exit" style="flex:1;">▶ パズルに戻る</button>
+      </div>
     </div>
   </div>
 
@@ -227,6 +258,6 @@
   <div id="virtual-cursor" aria-hidden="true"><span class="vc-hand">✋</span></div>
   <div id="toast"></div>
 
-  <script src="game.js" defer></script>
+  <script src="./game.js" defer></script>
 </body>
 </html>
